@@ -32,7 +32,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      # Pushed untagged; cleanup.yml prunes a digest that never passes the scan.
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -54,6 +53,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
@@ -61,13 +65,11 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: "1"
           ignore-unfixed: true
-        env:
-          TRIVY_USERNAME: ${{ github.actor }}
-          TRIVY_PASSWORD: ${{ github.token }}
 
   publish:
     name: Tag the scanned digest 26.04
     needs: [build, trivy]
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -81,7 +83,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - name: Point 26.04 at the scanned digest
-        run: docker buildx imagetools create --tag "$IMAGE:26.04" "$IMAGE@$DIGEST"
+        run: docker buildx imagetools create --prefer-index=false --tag "$IMAGE:26.04" "$IMAGE@$DIGEST"
       - name: Check 26.04 resolves to the scanned digest
         run: |
           published=$(docker buildx imagetools inspect "$IMAGE:26.04" --format '{{json .Manifest}}' | jq -r .digest)
