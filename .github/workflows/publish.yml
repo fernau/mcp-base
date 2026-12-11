@@ -28,8 +28,9 @@ jobs:
           file: Dockerfile
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/mcp-base:26.04
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # A cached `apt-get upgrade` layer is reused forever, so a rebuild would ship stale packages.
+          pull: true
+          no-cache: true
 
   trivy:
     name: Trivy image scan
